@@ -1,9 +1,9 @@
 {% extends "admin/base.html" %}
 {% block content %}
 <div class="row" style="justify-content:space-between"><h1>Pagine</h1><a class="btn" href="{{ url_for('admin.page_new') }}">+ Nuova pagina</a></div>
-<table><tr><th>Titolo</th><th>Area</th><th>Tipo</th><th>Prodotti attivi</th><th></th></tr>
+<table><tr><th>Titolo</th><th>Area</th><th>Tipo</th><th>Stato</th><th></th></tr>
 {% for p in pages %}<tr><td>{{ p.title }}</td><td>{{ AREAS[p.area] }}</td><td>{{ 'Monoprodotto' if p.kind=='mono' else 'Pluriprodotto' }}</td>
-<td>{{ p.active_products|length }} / {{ p.products|length }}</td>
+<td><span class="tag {{ 'on' if p.is_active else 'off' }}">{{ 'Nel menu' if p.is_active else 'Non attiva' }}</span></td>
 <td><a class="btn sm sec" href="{{ url_for('admin.page_edit', pid=p.id) }}">Modifica</a></td></tr>
 {% else %}<tr><td colspan="5" class="desc">Nessuna pagina.</td></tr>{% endfor %}</table>
 {% endblock %}

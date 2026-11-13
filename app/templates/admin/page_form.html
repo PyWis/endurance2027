@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% block content %}
 <h1>{{ 'Modifica pagina' if page else 'Nuova pagina' }}</h1>
-<div class="box"><form class="f" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<div class="box"><form class="f" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 <label>Area</label><select name="area">{% for k, l in AREAS.items() %}<option value="{{ k }}" {{ 'selected' if page and page.area==k }}>{{ l }}</option>{% endfor %}</select>
 <label>Tipo di pagina</label><select name="kind" id="kind" {{ 'disabled' if page }}>
 <option value="mono" {{ 'selected' if page and page.kind=='mono' }}>Monoprodotto</option>
@@ -10,18 +10,25 @@
 <label>Titolo</label><input name="title" value="{{ page.title if page }}" required>
 <label>Indirizzo (slug, opzionale)</label><input name="slug" value="{{ page.slug if page }}">
 <label>Descrizione</label><textarea name="description" rows="5">{{ page.description if page }}</textarea>
+<div id="mono"><label>Prezzo (€)</label><input name="price" value="{{ page.price if page and page.price_cents else '' }}">
+<label>Immagine prodotto</label><input type="file" name="image" accept="image/*">
+{% if page and page.image %}<p><img src="{{ url_for('static', filename='uploads/' + page.image) }}" style="max-width:180px;border-radius:8px"></p>{% endif %}</div>
+<label>Scadenza (vuoto = nessuna)</label><input type="datetime-local" name="expires_at" value="{{ page.expires_at.strftime('%Y-%m-%dT%H:%M') if page and page.expires_at }}">
+<label><input type="checkbox" name="enabled" {{ 'checked' if (not page) or page.enabled }}> Attiva (visibile nel menu)</label>
 <div id="cols"><label>Colonne griglia (3-5, solo pluriprodotto)</label><input type="number" name="columns" min="3" max="5" value="{{ page.columns if page else 3 }}"></div>
 <p><button class="btn">Salva</button></p></form></div>
-{% if page %}
-<div class="row" style="justify-content:space-between;margin-top:32px"><h2>Prodotti</h2>
-{% if page.kind=='multi' or not page.products %}<a class="btn" href="{{ url_for('admin.product_edit', pid=page.id) }}">+ Aggiungi prodotto</a>{% endif %}</div>
+{% if page and page.kind=='multi' %}
+<div class="row" style="justify-content:space-between;margin-top:32px"><h2>Prodotti della griglia</h2>
+{% if true %}<a class="btn" href="{{ url_for('admin.product_edit', pid=page.id) }}">+ Aggiungi prodotto</a>{% endif %}</div>
 <table><tr><th>Nome</th><th>Prezzo</th><th>Scadenza</th><th>Stato</th><th></th></tr>
 {% for p in page.products %}<tr><td>{{ p.name }}</td><td>€ {{ p.price }}</td><td>{{ p.expires_at.strftime('%d/%m/%Y %H:%M') if p.expires_at else '—' }}</td>
 <td><span class="tag {{ 'on' if p.is_active else 'off' }}">{{ 'Attivo' if p.is_active else ('Scaduto' if p.enabled else 'Disattivato') }}</span></td>
 <td class="row"><a class="btn sm sec" href="{{ url_for('admin.product_edit', prid=p.id) }}">Modifica</a>
 <form method="post" action="{{ url_for('admin.product_delete', prid=p.id) }}" onsubmit="return confirm('Eliminare?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm danger">Elimina</button></form></td></tr>
 {% else %}<tr><td colspan="5" class="desc">Nessun prodotto.</td></tr>{% endfor %}</table>
+{% endif %}
+{% if page %}
 <form method="post" action="{{ url_for('admin.page_delete', pid=page.id) }}" onsubmit="return confirm('Eliminare pagina e prodotti?')" style="margin-top:32px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger">Elimina pagina</button></form>
 {% endif %}
-<script>const k=document.getElementById('kind'),c=document.getElementById('cols');function t(){c.style.display=k.value==='multi'?'block':'none'}k.onchange=t;t();</script>
+<script>const k=document.getElementById('kind'),c=document.getElementById('cols'),m=document.getElementById('mono');function t(){c.style.display=k.value==='multi'?'block':'none';m.style.display=k.value==='mono'?'block':'none'}k.onchange=t;t();</script>
 {% endblock %}

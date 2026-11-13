@@ -214,6 +214,22 @@ def fill_page(p):
         p.kind = kind
     p.description = f.get("description", "").strip()
     try:
+        exp = parse_dt(f.get("expires_at", ""))
+    except ValueError:
+        flash("Scadenza non valida.", "error")
+        return False
+    p.expires_at = exp
+    p.enabled = f.get("enabled") == "on"
+    cents = parse_price(f.get("price", "")) if f.get("price", "").strip() else None
+    if kind == "mono" and cents is None:
+        flash("Per la pagina monoprodotto serve un prezzo valido (min 0,50).", "error")
+        return False
+    p.price_cents = cents if kind == "mono" else None
+    img = save_image(request.files.get("image"))
+    if img:
+        delete_image(p.image)
+        p.image = img
+    try:
         p.columns = min(5, max(3, int(f.get("columns", 3))))
     except ValueError:
         p.columns = 3
@@ -228,7 +244,7 @@ def page_new():
         if fill_page(p):
             db.session.add(p)
             db.session.commit()
-            flash("Pagina creata. Aggiungi ora il prodotto.", "ok")
+            flash("Pagina creata e già disponibile nel menu." if p.is_active else "Pagina creata (non attiva).", "ok")
             return redirect(url_for("admin.page_edit", pid=p.id))
     return render_template("admin/page_form.html", page=None)
 
@@ -251,6 +267,7 @@ def page_delete(pid):
     p = db.get_or_404(Page, pid)
     for pr in p.products:
         delete_image(pr.image)
+    delete_image(p.image)
     db.session.delete(p)
     db.session.commit()
     flash("Pagina eliminata.", "ok")
@@ -264,8 +281,8 @@ def page_delete(pid):
 def product_edit(pid=None, prid=None):
     prod = db.get_or_404(Product, prid) if prid else None
     page = prod.page if prod else db.get_or_404(Page, pid)
-    if not prod and page.kind == "mono" and page.products:
-        flash("Una pagina monoprodotto può avere un solo prodotto.", "error")
+    if page.kind != "multi":
+        flash("Nella pagina monoprodotto la pagina stessa è il prodotto.", "error")
         return redirect(url_for("admin.page_edit", pid=page.id))
     if request.method == "POST":
         f = request.form

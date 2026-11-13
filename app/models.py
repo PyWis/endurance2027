@@ -29,6 +29,12 @@ class Page(db.Model):
     slug = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, default="")
     columns = db.Column(db.Integer, default=3)  # griglia pluriprodotto: 3-5
+    # La pagina È il prodotto (monoprodotto): prezzo, immagine, scadenza stanno qui.
+    # Per le pluriprodotto servono solo enabled/expires_at (visibilità nel menu).
+    price_cents = db.Column(db.Integer, nullable=True)
+    image = db.Column(db.String(255))
+    enabled = db.Column(db.Boolean, default=True, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.now)
     products = db.relationship("Product", backref="page", cascade="all, delete-orphan",
                                order_by="Product.id")
@@ -39,8 +45,16 @@ class Page(db.Model):
         return [p for p in self.products if p.is_active]
 
     @property
+    def is_active(self):
+        return self.enabled and (self.expires_at is None or self.expires_at > datetime.now())
+
+    @property
     def is_visible(self):
-        return bool(self.active_products)
+        return self.is_active
+
+    @property
+    def price(self):
+        return f"{(self.price_cents or 0) / 100:.2f}".replace(".", ",")
 
 
 class Product(db.Model):
