@@ -5,7 +5,7 @@
 <p class="desc">{{ page.description }}</p>
 <div class="grid" style="grid-template-columns:repeat({{ page.columns }},1fr)">
 {% for p in page.active_products %}
-<div class="card"><h3>{{ p.name }}</h3><p class="desc">{{ p.description }}</p>
+<div class="card" id="prod-{{ p.id }}"><h3>{{ p.name }}</h3><p class="desc">{{ p.description }}</p>
 {% if p.image %}<img src="{{ url_for('static', filename='uploads/' + p.image) }}" alt="{{ p.name }}">{% endif %}
 <div class="price">€ {{ p.price }}</div>
 {% include "_pay.html" %}</div>

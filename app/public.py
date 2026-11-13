@@ -26,43 +26,47 @@ def area(area):
 @bp.route("/area/<area>/<slug>")
 def page(area, slug):
     p = Page.query.filter_by(area=area, slug=slug).first_or_404()
-    if not p.is_visible:
+    if not p.is_active:
         abort(404)
     return render_template("page_mono.html" if p.kind == "mono" else "page_multi.html", page=p)
 
 
-@bp.route("/checkout/<int:product_id>", methods=["POST"])
-def checkout(product_id):
-    prod = Product.query.get_or_404(product_id)
+def _start_checkout(name, cents, image, page):
     cfg = current_app.config
-    if not prod.is_active:
-        abort(410, "Prodotto non più disponibile")
     if not cfg["STRIPE_SECRET_KEY"]:
         abort(503, "Pagamenti non configurati")
     stripe.api_key = cfg["STRIPE_SECRET_KEY"]
-    page_url = cfg["SITE_URL"] + url_for("public.page", area=prod.page.area, slug=prod.page.slug)
-    kwargs = {}
-    if prod.image:
-        kwargs["images"] = [cfg["SITE_URL"] + url_for("static", filename="uploads/" + prod.image)]
+    product_data = {"name": name}
+    if image:
+        product_data["images"] = [cfg["SITE_URL"] + url_for("static", filename="uploads/" + image)]
     try:
         s = stripe.checkout.Session.create(
             mode="payment",
-            line_items=[{
-                "quantity": 1,
-                "price_data": {
-                    "currency": cfg["CURRENCY"],
-                    "unit_amount": prod.price_cents,
-                    "product_data": {"name": prod.name, **kwargs},
-                },
-            }],
+            line_items=[{"quantity": 1, "price_data": {
+                "currency": cfg["CURRENCY"], "unit_amount": cents, "product_data": product_data}}],
             success_url=cfg["SITE_URL"] + url_for("public.success"),
-            cancel_url=page_url,
-            metadata={"product_id": str(prod.id)},
+            cancel_url=cfg["SITE_URL"] + url_for("public.page", area=page.area, slug=page.slug),
         )
     except stripe.StripeError as e:
         current_app.logger.error("Stripe: %s", e)
         abort(502, "Errore nel sistema di pagamento")
     return redirect(s.url, code=303)
+
+
+@bp.route("/checkout/pagina/<int:page_id>", methods=["POST"])
+def checkout_page(page_id):
+    pg = Page.query.get_or_404(page_id)
+    if pg.kind != "mono" or not pg.is_active:
+        abort(410, "Prodotto non più disponibile")
+    return _start_checkout(pg.title, pg.price_cents, pg.image, pg)
+
+
+@bp.route("/checkout/<int:product_id>", methods=["POST"])
+def checkout(product_id):
+    prod = Product.query.get_or_404(product_id)
+    if not prod.is_active or not prod.page.is_active:
+        abort(410, "Prodotto non più disponibile")
+    return _start_checkout(prod.name, prod.price_cents, prod.image, prod.page)
 
 
 @bp.route("/grazie")

@@ -51,6 +51,7 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        ensure_columns()
         seed_superadmin(app)
     return app
 
@@ -65,4 +66,15 @@ def seed_superadmin(app):
     u = User(email=email.lower(), is_superadmin=True, must_change=True)
     u.set_password(pw)
     db.session.add(u)
+    db.session.commit()
+
+
+def ensure_columns():
+    """Aggiunge ai DB SQLite già esistenti le colonne nuove di Page."""
+    from sqlalchemy import text
+    have = {r[1] for r in db.session.execute(text("PRAGMA table_info(page)"))}
+    for col, ddl in [("price_cents", "INTEGER"), ("image", "VARCHAR(255)"),
+                     ("enabled", "BOOLEAN NOT NULL DEFAULT 1"), ("expires_at", "DATETIME")]:
+        if col not in have:
+            db.session.execute(text(f"ALTER TABLE page ADD COLUMN {col} {ddl}"))
     db.session.commit()
