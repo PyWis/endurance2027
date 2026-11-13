@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ page.title }}{% endblock %}
+{% block content %}
+{% set p = page.active_products[0] %}
+<h1>{{ page.title }}</h1>
+<div class="mono">
+{% if p.image %}<div class="img"><img src="{{ url_for('static', filename='uploads/' + p.image) }}" alt="{{ p.name }}"></div>{% endif %}
+<div class="txt">
+{% if page.description %}<p class="desc">{{ page.description }}</p>{% endif %}
+<h3>{{ p.name }}</h3><p class="desc">{{ p.description }}</p>
+<div class="price">€ {{ p.price }}</div>
+{% include "_pay.html" %}
+{% if p.expires_at %}<p class="desc">Offerta valida fino al {{ p.expires_at.strftime('%d/%m/%Y %H:%M') }}</p>{% endif %}
+</div></div>
+{% endblock %}

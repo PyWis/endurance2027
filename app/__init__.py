@@ -1,0 +1,68 @@
+import os
+import secrets
+
+from flask import Flask, abort, request, session
+
+from .config import AREAS, Config
+from .models import Page, User, db
+
+
+def create_app():
+    app = Flask(__name__, instance_path=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "instance"))
+    app.config.from_object(Config)
+    os.makedirs(app.instance_path, exist_ok=True)
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    db.init_app(app)
+
+    from .admin import bp as admin_bp
+    from .public import bp as public_bp
+    app.register_blueprint(public_bp)
+    app.register_blueprint(admin_bp, url_prefix=app.config["ADMIN_PATH"])
+
+    # --- CSRF minimale per tutti i POST ---
+    @app.before_request
+    def csrf_protect():
+        if request.method == "POST":
+            token = session.get("_csrf")
+            if not token or token != request.form.get("_csrf"):
+                abort(400, "CSRF token non valido")
+
+    def csrf_token():
+        if "_csrf" not in session:
+            session["_csrf"] = secrets.token_hex(16)
+        return session["_csrf"]
+
+    @app.context_processor
+    def inject():
+        menu = {}
+        for key, label in AREAS.items():
+            pages = Page.query.filter_by(area=key).order_by(Page.title).all()
+            menu[key] = {"label": label, "pages": [p for p in pages if p.is_visible]}
+        return {"menu": menu, "csrf_token": csrf_token, "AREAS": AREAS}
+
+    @app.after_request
+    def headers(resp):
+        if request.path.startswith(app.config["ADMIN_PATH"]):
+            resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+            resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        return resp
+
+    with app.app_context():
+        db.create_all()
+        seed_superadmin(app)
+    return app
+
+
+def seed_superadmin(app):
+    if User.query.filter_by(is_superadmin=True).first():
+        return
+    email, pw = app.config["BASE_USER"], app.config["BASE_PASS"]
+    if not email or not pw:
+        app.logger.warning("BASE_USER/BASE_PASS non impostati: nessun superadmin creato")
+        return
+    u = User(email=email.lower(), is_superadmin=True, must_change=True)
+    u.set_password(pw)
+    db.session.add(u)
+    db.session.commit()

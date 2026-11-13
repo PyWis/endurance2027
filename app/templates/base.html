@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Endurance 2027{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% block head %}{% endblock %}</head><body>
+<header><div class="wrap">
+<a class="logo" href="{{ url_for('public.home') }}">Endurance 2027</a>
+{% block nav %}<nav>
+{% for key, a in menu.items() %}
+<div class="dd"><a href="{{ url_for('public.area', area=key) }}">{{ a.label }}</a>
+<div class="menu">
+{% for p in a.pages %}<a href="{{ url_for('public.page', area=key, slug=p.slug) }}">{{ p.title }}</a>
+{% else %}<div class="empty">Nessun prodotto attivo</div>{% endfor %}
+</div></div>
+{% endfor %}</nav>{% endblock %}
+</div></header>
+<main><div class="wrap">
+{% with m = get_flashed_messages(with_categories=true) %}{% for c, t in m %}<div class="flash {{ c }}">{{ t }}</div>{% endfor %}{% endwith %}
+{% block content %}{% endblock %}
+</div></main></body></html>
