@@ -35,6 +35,7 @@ class Page(db.Model):
     image = db.Column(db.String(255))
     enabled = db.Column(db.Boolean, default=True, nullable=False)
     expires_at = db.Column(db.DateTime, nullable=True)
+    call_mode = db.Column(db.String(10), default="none", nullable=False)  # none|optional|required
     created_at = db.Column(db.DateTime, default=datetime.now)
     products = db.relationship("Product", backref="page", cascade="all, delete-orphan",
                                order_by="Product.id")
@@ -50,7 +51,8 @@ class Page(db.Model):
 
     @property
     def is_visible(self):
-        return self.is_active
+        # una raccolta senza prodotti attivi non ha senso nel menu
+        return self.is_active and (self.kind == "mono" or bool(self.active_products))
 
     @property
     def price(self):
@@ -66,6 +68,7 @@ class Product(db.Model):
     image = db.Column(db.String(255))
     enabled = db.Column(db.Boolean, default=True, nullable=False)
     expires_at = db.Column(db.DateTime, nullable=True)
+    call_mode = db.Column(db.String(10), default="none", nullable=False)
 
     @property
     def is_active(self):

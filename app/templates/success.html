@@ -1,2 +1,15 @@
 {% extends "base.html" %}
-{% block content %}<div class="hero"><h1>Grazie!</h1><p>Il pagamento è stato completato.</p></div>{% endblock %}
+{% block title %}Grazie · Endurance 2027{% endblock %}
+{% block content %}<div class="hero">
+{% if paid %}
+<h1>Grazie!</h1>
+<p>Il pagamento{% if paid.name %} per <b>{{ paid.name }}</b>{% endif %} è stato completato. Riceverai la ricevuta via email da Stripe.</p>
+{% if paid.call_mode == 'optional' and BOOKING_URL %}
+<p style="margin-top:24px">Vuoi fissare subito una call con il nostro team?</p>
+<p><a class="btn" href="{{ BOOKING_URL }}" target="_blank" rel="noopener">Prenota la call</a></p>
+{% endif %}
+{% else %}
+<h1>Grazie!</h1>
+<p>Se hai completato il pagamento riceverai a breve la conferma via email.</p>
+{% endif %}
+</div>{% endblock %}

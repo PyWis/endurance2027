@@ -1,15 +1,18 @@
 import os
 import secrets
 
-from flask import Flask, abort, request, session
+from flask import Flask, abort, render_template, request, session
+from werkzeug.exceptions import HTTPException
 
-from .config import AREAS, Config
+from .config import AREAS, CALL_MODES, Config
 from .models import Page, User, db
 
 
 def create_app():
     app = Flask(__name__, instance_path=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "instance"))
     app.config.from_object(Config)
+    if app.config["SECRET_KEY"] == "dev-only-change-me":
+        app.logger.warning("SECRET_KEY non impostata: usa un valore lungo e casuale in .env")
     os.makedirs(app.instance_path, exist_ok=True)
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     db.init_app(app)
@@ -24,7 +27,7 @@ def create_app():
     def csrf_protect():
         if request.method == "POST":
             token = session.get("_csrf")
-            if not token or token != request.form.get("_csrf"):
+            if not token or not secrets.compare_digest(token, request.form.get("_csrf", "")):
                 abort(400, "CSRF token non valido")
 
     def csrf_token():
@@ -38,7 +41,16 @@ def create_app():
         for key, label in AREAS.items():
             pages = Page.query.filter_by(area=key).order_by(Page.title).all()
             menu[key] = {"label": label, "pages": [p for p in pages if p.is_visible]}
-        return {"menu": menu, "csrf_token": csrf_token, "AREAS": AREAS}
+        return {"menu": menu, "csrf_token": csrf_token, "AREAS": AREAS,
+                "CALL_MODES": CALL_MODES, "BOOKING_URL": app.config["BOOKING_URL"]}
+
+    # --- pagine di errore leggibili in italiano ---
+    @app.errorhandler(HTTPException)
+    def http_error(e):
+        msgs = {404: "Pagina non trovata.", 410: "Prodotto non più disponibile.",
+                413: "File troppo grande (max 5 MB).", 400: "Richiesta non valida: ricarica la pagina e riprova."}
+        return render_template("error.html", code=e.code,
+                               message=msgs.get(e.code) or e.description), e.code
 
     @app.after_request
     def headers(resp):
@@ -70,11 +82,17 @@ def seed_superadmin(app):
 
 
 def ensure_columns():
-    """Aggiunge ai DB SQLite già esistenti le colonne nuove di Page."""
+    """Aggiunge ai DB SQLite già esistenti le colonne nuove."""
     from sqlalchemy import text
-    have = {r[1] for r in db.session.execute(text("PRAGMA table_info(page)"))}
-    for col, ddl in [("price_cents", "INTEGER"), ("image", "VARCHAR(255)"),
-                     ("enabled", "BOOLEAN NOT NULL DEFAULT 1"), ("expires_at", "DATETIME")]:
-        if col not in have:
-            db.session.execute(text(f"ALTER TABLE page ADD COLUMN {col} {ddl}"))
+    call = ("call_mode", "VARCHAR(10) NOT NULL DEFAULT 'none'")
+    wanted = {
+        "page": [("price_cents", "INTEGER"), ("image", "VARCHAR(255)"),
+                 ("enabled", "BOOLEAN NOT NULL DEFAULT 1"), ("expires_at", "DATETIME"), call],
+        "product": [call],
+    }
+    for table, cols in wanted.items():
+        have = {r[1] for r in db.session.execute(text(f"PRAGMA table_info({table})"))}
+        for col, ddl in cols:
+            if col not in have:
+                db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
     db.session.commit()

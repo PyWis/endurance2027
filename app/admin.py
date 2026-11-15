@@ -2,7 +2,9 @@ import os
 import re
 import secrets
 import string
+import time
 import uuid
+from collections import defaultdict, deque
 from datetime import datetime
 from functools import wraps
 
@@ -10,13 +12,23 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect,
                    render_template, request, session, url_for)
 from werkzeug.utils import secure_filename
 
-from .config import AREAS
+from .config import AREAS, CALL_MODES
 from .mailer import send_password_email
 from .models import Page, Product, User, db
 
 bp = Blueprint("admin", __name__)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ALLOWED_IMG = {"png", "jpg", "jpeg", "webp", "gif"}
+# Anti brute force (in memoria, per processo): max 5 login falliti per IP in 15 minuti
+LOGIN_FAILS = defaultdict(deque)
+LOGIN_MAX, LOGIN_WINDOW = 5, 15 * 60
+
+
+def _too_many_fails(ip):
+    q, now = LOGIN_FAILS[ip], time.time()
+    while q and q[0] < now - LOGIN_WINDOW:
+        q.popleft()
+    return len(q) >= LOGIN_MAX
 
 
 # ---------- helpers ----------
@@ -30,13 +42,18 @@ def random_password(n=14):
     return "".join(secrets.choice(alphabet) for _ in range(n))
 
 
+class BadImage(Exception):
+    pass
+
+
 def save_image(file):
+    """Salva l'immagine caricata; None se nessun file, BadImage se formato non valido."""
     if not file or not file.filename:
         return None
-    ext = secure_filename(file.filename).rsplit(".", 1)[-1].lower()
+    fname = secure_filename(file.filename)
+    ext = fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
     if ext not in ALLOWED_IMG:
-        flash("Formato immagine non valido (png, jpg, webp, gif).", "error")
-        return None
+        raise BadImage("Formato immagine non valido (png, jpg, webp, gif).")
     name = f"{uuid.uuid4().hex}.{ext}"
     file.save(os.path.join(current_app.config["UPLOAD_FOLDER"], name))
     return name
@@ -52,10 +69,15 @@ def delete_image(name):
 
 def parse_price(v):
     try:
-        cents = round(float(v.replace(",", ".")) * 100)
-        return cents if cents >= 50 else None  # minimo Stripe
-    except ValueError:
+        cents = round(float(v.strip().replace(".", "").replace(",", ".")
+                            if "," in v else v.strip()) * 100)
+    except (ValueError, OverflowError):  # "abc", "nan", "inf"
         return None
+    return cents if 50 <= cents <= 99_999_999 else None  # limiti Stripe
+
+
+def parse_call_mode(v):
+    return v if v in CALL_MODES else "none"
 
 
 def parse_dt(v):
@@ -88,11 +110,17 @@ def login():
     if g.user:
         return redirect(url_for("admin.dashboard"))
     if request.method == "POST":
+        ip = request.remote_addr or "?"
+        if _too_many_fails(ip):
+            flash("Troppi tentativi falliti. Riprova tra qualche minuto.", "error")
+            return render_template("admin/login.html"), 429
         u = User.query.filter_by(email=request.form.get("email", "").strip().lower()).first()
         if u and u.check_password(request.form.get("password", "")):
+            LOGIN_FAILS.pop(ip, None)
             session.clear()
             session["uid"] = u.id
             return redirect(url_for("admin.dashboard"))
+        LOGIN_FAILS[ip].append(time.time())
         flash("Credenziali non valide.", "error")
     return render_template("admin/login.html")
 
@@ -209,9 +237,10 @@ def fill_page(p):
     if dup and dup.id != p.id:
         flash("Esiste già una pagina con questo indirizzo in quest'area.", "error")
         return False
+    if p.id is not None:
+        kind = p.kind  # il tipo non si cambia dopo la creazione
     p.title, p.area, p.slug = title, area, slug
-    if p.id is None:
-        p.kind = kind
+    p.kind = kind
     p.description = f.get("description", "").strip()
     try:
         exp = parse_dt(f.get("expires_at", ""))
@@ -225,7 +254,12 @@ def fill_page(p):
         flash("Per la pagina monoprodotto serve un prezzo valido (min 0,50).", "error")
         return False
     p.price_cents = cents if kind == "mono" else None
-    img = save_image(request.files.get("image"))
+    p.call_mode = parse_call_mode(f.get("call_mode")) if kind == "mono" else "none"
+    try:
+        img = save_image(request.files.get("image"))
+    except BadImage as e:
+        flash(str(e), "error")
+        return False
     if img:
         delete_image(p.image)
         p.image = img
@@ -288,12 +322,21 @@ def product_edit(pid=None, prid=None):
         f = request.form
         name = f.get("name", "").strip()
         cents = parse_price(f.get("price", ""))
+        err = None
         try:
             exp = parse_dt(f.get("expires_at", ""))
         except ValueError:
-            exp = "bad"
-        if not name or cents is None or exp == "bad":
-            flash("Nome, prezzo valido (min 0,50) e scadenza corretta sono richiesti.", "error")
+            exp, err = None, "Scadenza non valida."
+        if not name or cents is None:
+            err = "Nome e prezzo valido (min 0,50) sono richiesti."
+        img = None
+        if not err:
+            try:
+                img = save_image(request.files.get("image"))
+            except BadImage as e:
+                err = str(e)
+        if err:
+            flash(err, "error")
         else:
             if not prod:
                 prod = Product(page_id=page.id)
@@ -301,7 +344,7 @@ def product_edit(pid=None, prid=None):
             prod.name, prod.price_cents, prod.expires_at = name, cents, exp
             prod.description = f.get("description", "").strip()
             prod.enabled = f.get("enabled") == "on"
-            img = save_image(request.files.get("image"))
+            prod.call_mode = parse_call_mode(f.get("call_mode"))
             if img:
                 delete_image(prod.image)
                 prod.image = img

@@ -12,7 +12,7 @@ nav{display:flex;gap:4px}.dd{position:relative}
 main{padding:40px 0 80px}h1{font-size:2.2rem;margin:0 0 20px}
 .hero{padding:80px 0;text-align:center}.hero h1{font-size:3rem}.hero p{color:var(--mut);max-width:600px;margin:0 auto}
 .mono{display:flex;gap:40px;align-items:flex-start}.mono .img{flex:0 0 35%}.mono .img img{width:100%;border-radius:14px;display:block}
-.mono .txt{flex:1}.grid{display:grid;gap:24px;margin-top:28px}
+.mono .txt{flex:1}.grid{display:grid;gap:24px;margin-top:28px;grid-template-columns:repeat(var(--cols,3),1fr)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column}
 .card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;margin:12px 0}
 .card .btn{margin-top:auto}.price{font-size:1.4rem;font-weight:700;margin:10px 0}.desc{white-space:pre-line;color:var(--mut)}
@@ -25,5 +25,8 @@ input[type=checkbox]{width:auto}table{width:100%;border-collapse:collapse}th,td{
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}.narrow{max-width:420px;margin:60px auto}
 .tag{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--line)}.tag.on{background:#12351f;color:var(--ok)}.tag.off{background:#3a1717;color:var(--err)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.inline{display:inline}
-@media(max-width:800px){.mono{flex-direction:column}.mono .img{flex:none;width:100%}.grid{grid-template-columns:1fr!important}header .wrap{height:auto;flex-direction:column;padding:8px 16px}nav{flex-wrap:wrap;justify-content:center}.dd .menu{right:auto;left:0}}
+@media(max-width:800px){.mono{flex-direction:column}.mono .img{flex:none;width:100%}.grid{grid-template-columns:1fr}header .wrap{height:auto;flex-direction:column;padding:8px 16px}nav{flex-wrap:wrap;justify-content:center}.dd .menu{right:auto;left:0}}
 .menu .sub{padding:4px 12px 4px 26px;font-size:.88rem;color:var(--mut)}.menu .kind{font-size:.7rem;background:var(--line);border-radius:99px;padding:1px 7px;margin-left:6px;color:var(--mut)}
+.buy{display:flex;flex-direction:column;gap:10px;margin-top:auto}.buy .btn{width:100%;margin-top:0}.buy form{margin:0}
+.mono .buy{max-width:360px}.note{font-size:.85rem;color:var(--mut);margin:0}
+@media(min-width:801px) and (max-width:1000px){.grid{grid-template-columns:repeat(min(var(--cols,3),3),1fr)}}

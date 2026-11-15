@@ -7,6 +7,8 @@
 <label>Prezzo (€)</label><input name="price" value="{{ prod.price if prod }}" required>
 <label>Immagine</label><input type="file" name="image" accept="image/*">
 {% if prod and prod.image %}<p><img src="{{ url_for('static', filename='uploads/' + prod.image) }}" style="max-width:180px;border-radius:8px"></p>{% endif %}
+<label>Prenotazione call di vendita</label><select name="call_mode">{% for k, l in CALL_MODES.items() %}<option value="{{ k }}" {{ 'selected' if prod and prod.call_mode==k }}>{{ l }}</option>{% endfor %}</select>
+{% if not BOOKING_URL %}<p class="note">⚠ GOOGLE_CALENDAR_BOOKING_URL non è impostato in .env: il pulsante di prenotazione non verrà mostrato e i prodotti con call obbligatoria non saranno acquistabili.</p>{% endif %}
 <label>Scadenza (vuoto = nessuna)</label><input type="datetime-local" name="expires_at" value="{{ prod.expires_at.strftime('%Y-%m-%dT%H:%M') if prod and prod.expires_at }}">
 <label><input type="checkbox" name="enabled" {{ 'checked' if (not prod) or prod.enabled }}> Attivo</label>
 <p><button class="btn">Salva</button> <a class="btn sec" href="{{ url_for('admin.page_edit', pid=page.id) }}">Annulla</a></p></form></div>

@@ -20,7 +20,10 @@ class Config:
     STRIPE_PUBLISHABLE_KEY = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
     CURRENCY = os.getenv("CURRENCY", "eur")
     SITE_URL = os.getenv("SITE_URL", "http://localhost:5000").rstrip("/")
+    # Link della pagina di prenotazione Google Calendar (appointment schedule)
+    BOOKING_URL = os.getenv("GOOGLE_CALENDAR_BOOKING_URL", "").strip()
     SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SECURE = SITE_URL.startswith("https://")
     SESSION_COOKIE_SAMESITE = "Lax"
 
 AREAS = {
@@ -28,4 +31,11 @@ AREAS = {
     "marketing": "Marketing",
     "tecnologia": "Tecnologia",
     "formazione": "Formazione",
+}
+
+# Prenotazione call di vendita per pagina monoprodotto / prodotto
+CALL_MODES = {
+    "none": "Nessuna call",
+    "optional": "Call facoltativa (si può pagare subito)",
+    "required": "Call obbligatoria (acquisto solo dopo la call)",
 }

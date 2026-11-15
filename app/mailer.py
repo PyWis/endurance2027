@@ -1,4 +1,5 @@
 import logging
+from html import escape
 
 import requests
 from flask import current_app
@@ -12,9 +13,10 @@ def send_password_email(to_email, password, admin_url):
     if not cfg["BREVO_API_KEY"]:
         log.warning("BREVO_API_KEY mancante: email NON inviata a %s", to_email)
         return False
+    to_e, pw_e, url_e = escape(to_email), escape(password), escape(admin_url)
     html = (f"<p>Ciao,</p><p>sei stato aggiunto come amministratore.</p>"
-            f"<p>Accedi a <a href='{admin_url}'>{admin_url}</a><br>"
-            f"Email: <b>{to_email}</b><br>Password temporanea: <b>{password}</b></p>"
+            f"<p>Accedi a <a href='{url_e}'>{url_e}</a><br>"
+            f"Email: <b>{to_e}</b><br>Password temporanea: <b>{pw_e}</b></p>"
             f"<p>Al primo accesso ti verrà chiesto di cambiarla.</p>")
     try:
         r = requests.post(

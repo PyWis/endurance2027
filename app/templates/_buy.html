@@ -1,0 +1,19 @@
+{# Blocco acquisto: pagamento Stripe + prenotazione call (Google Calendar).
+   Variabili: action (url checkout), mode (none|optional|required) #}
+<div class="buy">
+{% if mode == 'required' %}
+  {% if BOOKING_URL %}
+  <a class="btn" href="{{ BOOKING_URL }}" target="_blank" rel="noopener">Prenota la call per acquistare</a>
+  <p class="note">L'acquisto si conclude durante la call con il nostro team.</p>
+  {% else %}
+  <p class="note">Prenotazioni momentaneamente non disponibili.</p>
+  {% endif %}
+{% else %}
+  <form method="post" action="{{ action }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <button class="btn" type="submit">Paga ora</button></form>
+  {% if mode == 'optional' and BOOKING_URL %}
+  <a class="btn sec" href="{{ BOOKING_URL }}" target="_blank" rel="noopener">Prenota una call (facoltativa)</a>
+  {% endif %}
+{% endif %}
+</div>
