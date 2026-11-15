@@ -12,6 +12,14 @@ AREAS = {
     "formazione": "Formazione",
 }
 
+# Testi e icone delle aree (home e pagine area)
+AREA_INFO = {
+    "business": ("🏢", "Strategia, processi e consulenza per decidere meglio e crescere."),
+    "marketing": ("📣", "Campagne e contenuti con obiettivi misurabili, dal brand alle vendite."),
+    "tecnologia": ("💻", "Siti, software e automazioni pronti per lavorare al posto tuo."),
+    "formazione": ("🎓", "Corsi pratici per te e il tuo team, tenuti da professionisti."),
+}
+
 # Prenotazione call di vendita per pagina monoprodotto / prodotto
 CALL_MODES = {
     "none": "Nessuna call",

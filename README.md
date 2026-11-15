@@ -61,3 +61,23 @@ Per ogni pagina monoprodotto e ogni prodotto di una raccolta:
 ## SEO e pagine legali
 
 Meta description, Open Graph (con immagine del prodotto), canonical, `/sitemap.xml` e `/robots.txt` sono generati in automatico. Le pagine `/termini`, `/privacy` e `/cookie` usano i dati `COMPANY_*` di `.env`: sono **modelli da far verificare** a un consulente prima di vendere.
+
+## Grafica e immagini
+
+Stile ispirato a enduranceagency.it: navy `#0a2540`, corallo `#e8757a`, teal `#1a8a8a`, font Montserrat / DM Sans / Space Mono serviti dal sito (`app/static/fonts`, licenza OFL, nessuna chiamata a Google Fonts).
+
+Le immagini della grafica vanno in `app/static/img/` con questi nomi (estensione libera tra svg, png, jpg, webp). Sono tutte facoltative: se mancano il sito usa gradienti ed emoji.
+
+| File | Dove compare | Formato consigliato |
+|---|---|---|
+| `logo` | header e footer | SVG bianco (o PNG trasparente), altezza ~36 px |
+| `favicon` | scheda del browser | PNG 512×512 |
+| `hero` | sfondo della prima sezione della home (viene scurito a sinistra per il testo) | JPG 2400×1400, soggetto a destra |
+| `area-business`, `area-marketing`, `area-tecnologia`, `area-formazione` | icone delle card aree in home | PNG/SVG quadrato 256×256 |
+| `og-home` | anteprima quando la home è condivisa sui social (sostituibile da *Admin → Home & SEO*) | JPG 1200×630 |
+
+Le immagini dei prodotti si caricano invece dall'admin, pagina per pagina.
+
+## Home & SEO
+
+Da *Admin → Home & SEO*: titolo e meta description della home (con anteprima Google e conteggio caratteri), immagine social, opzione *noindex* per la fase di test, occhiello / titolo / sottotitolo della sezione principale. La home include anche i dati strutturati `Organization` (JSON-LD).

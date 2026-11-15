@@ -2,10 +2,10 @@ import os
 import secrets
 from datetime import datetime
 
-from flask import Flask, abort, render_template, request, session
+from flask import Flask, abort, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException
 
-from .config import AREAS, CALL_MODES, Config
+from .config import AREA_INFO, AREAS, CALL_MODES, Config
 from .models import Page, User, db
 
 
@@ -39,6 +39,15 @@ def create_app():
             session["_csrf"] = secrets.token_hex(16)
         return session["_csrf"]
 
+    img_dir = os.path.join(app.static_folder, "img")
+
+    def site_img(name):
+        """URL di app/static/img/<name>.(svg|png|jpg|jpeg|webp) se esiste, altrimenti None."""
+        for ext in ("svg", "png", "jpg", "jpeg", "webp"):
+            if os.path.exists(os.path.join(img_dir, f"{name}.{ext}")):
+                return url_for("static", filename=f"img/{name}.{ext}")
+        return None
+
     @app.context_processor
     def inject():
         menu = {}
@@ -46,7 +55,7 @@ def create_app():
             pages = Page.query.filter_by(area=key).order_by(Page.title).all()
             menu[key] = {"label": label, "pages": [p for p in pages if p.is_visible]}
         return {"menu": menu, "csrf_token": csrf_token, "AREAS": AREAS,
-                "CALL_MODES": CALL_MODES, "cfg": app.config, "now": datetime.now(),
+                "CALL_MODES": CALL_MODES, "cfg": app.config, "AREA_INFO": AREA_INFO, "site_img": site_img, "now": datetime.now(),
                 "ANY_BOOKING": bool(app.config["BOOKING_URL"] or any(app.config["BOOKING_URLS_BY_AREA"].values()))}
 
     @app.cli.command("backup")

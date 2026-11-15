@@ -3,7 +3,7 @@
 {% block description %}{{ doc_title }} di {{ cfg.SITE_NAME }}.{% endblock %}
 {% block content %}
 {# Testo modello: va verificato da un consulente legale prima della pubblicazione. #}
-<article class="legal-doc"><h1>{{ doc_title }}</h1>
+<article class="legal-doc"><div class="page-head"><p class="eyebrow">Informazioni legali</p><h1>{{ doc_title }}</h1></div>
 {% block doc %}{% endblock %}
 </article>
 {% endblock %}
