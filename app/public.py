@@ -5,7 +5,7 @@ from flask import (Blueprint, Response, abort, current_app, redirect,
                    render_template, request, session, url_for)
 
 from .config import AREAS
-from .models import Page, PayLink, Product, User, db, get_item
+from .models import Page, PayLink, Product, User, db, embed_url, get_item, get_settings
 from .orders import record_session, retrieve_session, start_checkout
 
 bp = Blueprint("public", __name__)
@@ -35,7 +35,7 @@ def helpers():
 
 @bp.route("/")
 def home():
-    return render_template("home.html", featured=featured_items())
+    return render_template("home.html", featured=featured_items(), home=get_settings())
 
 
 @bp.route("/area/<area>")
@@ -86,6 +86,14 @@ def _checkout(item):
     return redirect(start_checkout(item, current_app.config["SITE_URL"] + item_url(item)), code=303)
 
 
+@bp.route("/prenota")
+def book_general():
+    url = current_app.config["BOOKING_URL"]
+    if not url:
+        abort(404)
+    return render_template("book.html", item=None, booking_url=url, embed=embed_url(url))
+
+
 @bp.route("/prenota/<kind>/<int:item_id>")
 def book(kind, item_id):
     item = get_item(kind, item_id)
@@ -93,7 +101,7 @@ def book(kind, item_id):
         abort(404)
     if not (item.is_buyable if kind == "product" else item.is_active):
         abort(410)
-    return render_template("book.html", item=item)
+    return render_template("book.html", item=item, booking_url=item.booking_url, embed=item.booking_embed_url)
 
 
 @bp.route("/paga/<token>", methods=["GET", "POST"])

@@ -18,7 +18,8 @@ from werkzeug.utils import secure_filename
 from .config import AREAS, CALL_MODES
 from .backup import make_backup
 from .mailer import send_password_email, send_paylink_email
-from .models import Order, Page, PayLink, Product, User, db, fmt_cents, get_item
+from .models import (HOME_DEFAULTS, Order, Page, PayLink, Product, User, db, fmt_cents,
+                     get_item, get_settings, set_setting)
 
 bp = Blueprint("admin", __name__)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -530,6 +531,33 @@ def paylink_cancel(lid):
         db.session.commit()
         flash("Link annullato.", "ok")
     return redirect(url_for("admin.paylinks"))
+
+
+# ---------- home & SEO ----------
+@bp.route("/home", methods=["GET", "POST"])
+@login_required()
+def home_settings():
+    if request.method == "POST":
+        f = request.form
+        old = get_settings()
+        try:
+            img = save_image(request.files.get("og_image"))
+        except BadImage as e:
+            flash(str(e), "error")
+            return redirect(url_for("admin.home_settings"))
+        for key in HOME_DEFAULTS:
+            if key in ("og_image", "noindex"):
+                continue
+            # vuoto = torna al testo predefinito
+            set_setting(key, " ".join(f.get(key, "").split()) or HOME_DEFAULTS[key])
+        set_setting("noindex", "1" if f.get("noindex") == "on" else "0")
+        if img or f.get("og_remove") == "on":
+            delete_image(old["og_image"])
+            set_setting("og_image", img or "")
+        db.session.commit()
+        flash("Home aggiornata.", "ok")
+        return redirect(url_for("admin.home_settings"))
+    return render_template("admin/home.html", home=get_settings(), defaults=HOME_DEFAULTS)
 
 
 # ---------- backup ----------

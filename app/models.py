@@ -14,6 +14,14 @@ def fmt_cents(cents):
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def embed_url(u):
+    """URL incorporabile in iframe (solo link lunghi calendar.google.com/.../appointments/...)."""
+    p = urlparse(u or "")
+    if p.netloc == "calendar.google.com" and "/appointments/" in p.path:
+        return u + ("&" if p.query else "?") + "gv=true"
+    return ""
+
+
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(255), unique=True, nullable=False)
@@ -49,12 +57,7 @@ class Sellable:
 
     @property
     def booking_embed_url(self):
-        """URL incorporabile in iframe (solo link lunghi calendar.google.com/.../appointments/...)."""
-        u = self.booking_url
-        p = urlparse(u)
-        if p.netloc == "calendar.google.com" and "/appointments/" in p.path:
-            return u + ("&" if p.query else "?") + "gv=true"
-        return ""
+        return embed_url(self.booking_url)
 
 
 class Page(Sellable, db.Model):
@@ -182,3 +185,34 @@ class Order(db.Model):
     def amount(self):
         return fmt_cents(self.amount_cents if self.amount_cents is not None
                          else self.unit_cents * self.quantity)
+
+
+class Setting(db.Model):
+    """Impostazioni chiave/valore modificabili da admin (es. SEO e testi della home)."""
+    key = db.Column(db.String(60), primary_key=True)
+    value = db.Column(db.Text, default="")
+
+
+HOME_DEFAULTS = {
+    "seo_title": "Endurance 2027 · Business, Marketing, Tecnologia e Formazione",
+    "seo_description": "Consulenze, servizi e percorsi formativi per far crescere la tua impresa: "
+                       "acquista online o prenota una call con il nostro team.",
+    "og_image": "",
+    "noindex": "0",
+    "hero_eyebrow": "Endurance 2027",
+    "hero_title": "Strumenti concreti per far crescere il tuo business.",
+    "hero_subtitle": "Consulenze, servizi e percorsi formativi in Business, Marketing, Tecnologia e "
+                     "Formazione. Scegli cosa ti serve e acquista online, oppure parlane prima con noi.",
+}
+
+
+def get_settings():
+    vals = dict(HOME_DEFAULTS)
+    vals.update({s.key: s.value for s in Setting.query.all() if s.key in HOME_DEFAULTS})
+    return vals
+
+
+def set_setting(key, value):
+    s = db.session.get(Setting, key) or Setting(key=key)
+    s.value = value
+    db.session.add(s)

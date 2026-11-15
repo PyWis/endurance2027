@@ -4,7 +4,7 @@
 {% block og_image %}{% with img = page.image %}{% include "_og.html" %}{% endwith %}{% endblock %}
 {% block content %}
 {% include "_preview.html" %}
-<h1>{{ page.title }}</h1>
+<div class="page-head"><p class="eyebrow">{{ AREAS[page.area] }}</p><h1>{{ page.title }}</h1></div>
 <div class="mono">
 {% if page.image %}<div class="img"><img src="{{ url_for('static', filename='uploads/' + page.image) }}" alt="{{ page.title }}"></div>{% endif %}
 <div class="txt">

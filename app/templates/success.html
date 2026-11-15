@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Grazie · {{ cfg.SITE_NAME }}{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
-{% block content %}<div class="hero">
-<h1>Grazie!</h1>
+{% block content %}<div class="err-page">
+<p class="eyebrow">Ordine ricevuto</p><h1 style="color:var(--navy)">Grazie!</h1>
 {% if order %}
 <p>Il pagamento per <b>{{ order.item_name }}</b>{% if order.quantity > 1 %} × {{ order.quantity }}{% endif %} (€ {{ order.amount }}) è stato completato.
 Ordine n. {{ order.id }}{% if order.customer_email %}: la conferma è stata inviata a {{ order.customer_email }}{% endif %}.</p>
