@@ -1,20 +1,24 @@
+import csv
+import io
 import os
 import re
 import secrets
+import shutil
 import string
 import time
 import uuid
 from collections import defaultdict, deque
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 
-from flask import (Blueprint, abort, current_app, flash, g, redirect,
-                   render_template, request, session, url_for)
+from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
+                   render_template, request, send_file, session, url_for)
 from werkzeug.utils import secure_filename
 
 from .config import AREAS, CALL_MODES
-from .mailer import send_password_email
-from .models import Page, Product, User, db
+from .backup import make_backup
+from .mailer import send_password_email, send_paylink_email
+from .models import Order, Page, PayLink, Product, User, db, fmt_cents, get_item
 
 bp = Blueprint("admin", __name__)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -225,10 +229,28 @@ def admin_delete(uid):
 
 
 # ---------- pagine ----------
+def fill_sell_fields(obj, f):
+    """Campi comuni di vendita (pagina mono / prodotto). Ritorna messaggio d'errore o None."""
+    url = f.get("booking_override", "").strip()
+    if url and not url.startswith("https://"):
+        return "Il link di prenotazione deve iniziare con https://"
+    try:
+        qty = int(f.get("max_quantity") or 1)
+    except ValueError:
+        return "Quantità massima non valida."
+    obj.call_mode = parse_call_mode(f.get("call_mode"))
+    obj.booking_override = url
+    obj.max_quantity = min(999, max(1, qty))
+    obj.featured = f.get("featured") == "on"
+    return None
+
+
 def fill_page(p):
     f = request.form
     title = f.get("title", "").strip()
     area, kind = f.get("area"), f.get("kind")
+    if p.id is not None:
+        kind = p.kind  # il tipo non si cambia dopo la creazione
     if not title or area not in AREAS or kind not in ("mono", "multi"):
         flash("Titolo, area e tipo sono obbligatori.", "error")
         return False
@@ -237,24 +259,27 @@ def fill_page(p):
     if dup and dup.id != p.id:
         flash("Esiste già una pagina con questo indirizzo in quest'area.", "error")
         return False
-    if p.id is not None:
-        kind = p.kind  # il tipo non si cambia dopo la creazione
-    p.title, p.area, p.slug = title, area, slug
-    p.kind = kind
-    p.description = f.get("description", "").strip()
     try:
         exp = parse_dt(f.get("expires_at", ""))
     except ValueError:
         flash("Scadenza non valida.", "error")
         return False
-    p.expires_at = exp
-    p.enabled = f.get("enabled") == "on"
     cents = parse_price(f.get("price", "")) if f.get("price", "").strip() else None
     if kind == "mono" and cents is None:
         flash("Per la pagina monoprodotto serve un prezzo valido (min 0,50).", "error")
         return False
+    p.title, p.area, p.slug, p.kind = title, area, slug, kind
+    p.description = f.get("description", "").strip()
+    p.expires_at = exp
+    p.enabled = f.get("enabled") == "on"
     p.price_cents = cents if kind == "mono" else None
-    p.call_mode = parse_call_mode(f.get("call_mode")) if kind == "mono" else "none"
+    if kind == "mono":
+        err = fill_sell_fields(p, f)
+        if err:
+            flash(err, "error")
+            return False
+    else:
+        p.call_mode, p.featured, p.max_quantity = "none", False, 1
     try:
         img = save_image(request.files.get("image"))
     except BadImage as e:
@@ -278,7 +303,7 @@ def page_new():
         if fill_page(p):
             db.session.add(p)
             db.session.commit()
-            flash("Pagina creata e già disponibile nel menu." if p.is_active else "Pagina creata (non attiva).", "ok")
+            flash("Pagina creata e già disponibile nel menu." if p.is_visible else "Pagina creata (non ancora nel menu).", "ok")
             return redirect(url_for("admin.page_edit", pid=p.id))
     return render_template("admin/page_form.html", page=None)
 
@@ -293,6 +318,42 @@ def page_edit(pid):
             flash("Pagina salvata.", "ok")
             return redirect(url_for("admin.page_edit", pid=p.id))
     return render_template("admin/page_form.html", page=p)
+
+
+def copy_image(name):
+    if not name:
+        return None
+    folder = current_app.config["UPLOAD_FOLDER"]
+    new = f"{uuid.uuid4().hex}.{name.rsplit('.', 1)[-1]}"
+    try:
+        shutil.copyfile(os.path.join(folder, name), os.path.join(folder, new))
+    except OSError:
+        return None
+    return new
+
+
+@bp.route("/pagine/<int:pid>/duplica", methods=["POST"])
+@login_required()
+def page_duplicate(pid):
+    src = db.get_or_404(Page, pid)
+    base, n = src.slug + "-copia", 1
+    slug = base
+    while Page.query.filter_by(area=src.area, slug=slug).first():
+        n += 1
+        slug = f"{base}-{n}"
+    cols = ("area", "kind", "description", "columns", "price_cents", "expires_at", "call_mode",
+            "booking_override", "max_quantity")
+    p = Page(title=src.title + " (copia)", slug=slug, enabled=False, featured=False,
+             image=copy_image(src.image), **{c: getattr(src, c) for c in cols})
+    for pr in src.products:
+        p.products.append(Product(
+            image=copy_image(pr.image), featured=False,
+            **{c: getattr(pr, c) for c in ("name", "description", "price_cents", "enabled", "expires_at",
+                                           "call_mode", "booking_override", "max_quantity", "position")}))
+    db.session.add(p)
+    db.session.commit()
+    flash("Pagina duplicata (disattivata: controllala e attivala).", "ok")
+    return redirect(url_for("admin.page_edit", pid=p.id))
 
 
 @bp.route("/pagine/<int:pid>/delete", methods=["POST"])
@@ -329,6 +390,8 @@ def product_edit(pid=None, prid=None):
             exp, err = None, "Scadenza non valida."
         if not name or cents is None:
             err = "Nome e prezzo valido (min 0,50) sono richiesti."
+        target = prod or Product(page_id=page.id)
+        err = err or fill_sell_fields(target, f)
         img = None
         if not err:
             try:
@@ -336,15 +399,16 @@ def product_edit(pid=None, prid=None):
             except BadImage as e:
                 err = str(e)
         if err:
+            db.session.rollback()
             flash(err, "error")
         else:
             if not prod:
-                prod = Product(page_id=page.id)
+                prod = target
+                prod.position = max([x.position for x in page.products] or [0]) + 1
                 db.session.add(prod)
             prod.name, prod.price_cents, prod.expires_at = name, cents, exp
             prod.description = f.get("description", "").strip()
             prod.enabled = f.get("enabled") == "on"
-            prod.call_mode = parse_call_mode(f.get("call_mode"))
             if img:
                 delete_image(prod.image)
                 prod.image = img
@@ -352,6 +416,21 @@ def product_edit(pid=None, prid=None):
             flash("Prodotto salvato.", "ok")
             return redirect(url_for("admin.page_edit", pid=page.id))
     return render_template("admin/product_form.html", page=page, prod=prod)
+
+
+@bp.route("/prodotti/<int:prid>/sposta/<direction>", methods=["POST"])
+@login_required()
+def product_move(prid, direction):
+    prod = db.get_or_404(Product, prid)
+    items = list(prod.page.products)
+    i = items.index(prod)
+    j = i - 1 if direction == "su" else i + 1
+    if 0 <= j < len(items):
+        items[i], items[j] = items[j], items[i]
+    for n, it in enumerate(items):
+        it.position = n
+    db.session.commit()
+    return redirect(url_for("admin.page_edit", pid=prod.page_id) + "#prodotti")
 
 
 @bp.route("/prodotti/<int:prid>/delete", methods=["POST"])
@@ -364,3 +443,98 @@ def product_delete(prid):
     db.session.commit()
     flash("Prodotto eliminato.", "ok")
     return redirect(url_for("admin.page_edit", pid=pid))
+
+
+# ---------- ordini ----------
+@bp.route("/ordini")
+@login_required()
+def orders():
+    status = request.args.get("stato", "paid")
+    q = Order.query.order_by(Order.created_at.desc())
+    if status in ("paid", "pending", "expired"):
+        q = q.filter_by(status=status)
+    rows = q.limit(500).all()
+    paid = Order.query.filter_by(status="paid").all()
+    total = fmt_cents(sum(o.amount_cents or 0 for o in paid))
+    return render_template("admin/orders.html", orders=rows, status=status, total=total, n_paid=len(paid))
+
+
+@bp.route("/ordini.csv")
+@login_required()
+def orders_csv():
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["n", "data", "stato", "prodotto", "quantita", "totale_eur", "email", "nome", "da_link", "stripe_session"])
+    for o in Order.query.order_by(Order.created_at).all():
+        w.writerow([o.id, o.created_at.strftime("%Y-%m-%d %H:%M"), o.status, o.item_name, o.quantity,
+                    o.amount, o.customer_email, o.customer_name, "si" if o.paylink_id else "",
+                    o.stripe_session_id])
+    return Response("﻿" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=ordini.csv"})
+
+
+# ---------- link di pagamento (dopo la call) ----------
+def sellable_items():
+    """Tutto ciò che si può vendere con un link: pagine mono e prodotti (anche non pubblici)."""
+    out = [(f"page:{p.id}", f"{AREAS[p.area]} · {p.title}", p.price) for p in
+           Page.query.filter_by(kind="mono").order_by(Page.area, Page.title)]
+    for pg in Page.query.filter_by(kind="multi").order_by(Page.area, Page.title):
+        out += [(f"product:{pr.id}", f"{AREAS[pg.area]} · {pg.title} · {pr.name}", pr.price) for pr in pg.products]
+    return out
+
+
+@bp.route("/link-pagamento", methods=["GET", "POST"])
+@login_required()
+def paylinks():
+    created = None
+    if request.method == "POST":
+        f = request.form
+        kind, _, iid = f.get("item", "").partition(":")
+        item = get_item(kind, iid)
+        email = f.get("customer_email", "").strip().lower()
+        cents = parse_price(f.get("price", "")) if f.get("price", "").strip() else (item.price_cents if item else None)
+        try:
+            days = min(60, max(1, int(f.get("days") or current_app.config["PAYLINK_DAYS"])))
+        except ValueError:
+            days = current_app.config["PAYLINK_DAYS"]
+        if not item or (kind == "page" and item.kind != "mono"):
+            flash("Scegli un prodotto.", "error")
+        elif email and not EMAIL_RE.match(email):
+            flash("Email cliente non valida.", "error")
+        elif not cents:
+            flash("Prezzo non valido (min 0,50).", "error")
+        else:
+            created = PayLink(token=secrets.token_urlsafe(24), item_kind=kind, item_id=item.id,
+                              item_name=item.name, amount_cents=cents, customer_email=email,
+                              note=f.get("note", "").strip(), created_by=g.user.email,
+                              expires_at=datetime.now() + timedelta(days=days))
+            db.session.add(created)
+            db.session.commit()
+            url = current_app.config["SITE_URL"] + url_for("public.paylink", token=created.token)
+            if email and f.get("send") == "on":
+                ok = send_paylink_email(created, url)
+                flash(f"Link creato e inviato a {email}." if ok else "Link creato ma email NON inviata (Brevo).",
+                      "ok" if ok else "error")
+            else:
+                flash("Link creato: copialo e invialo al cliente.", "ok")
+    links = PayLink.query.order_by(PayLink.created_at.desc()).limit(200).all()
+    return render_template("admin/paylinks.html", items=sellable_items(), links=links, created=created)
+
+
+@bp.route("/link-pagamento/<int:lid>/annulla", methods=["POST"])
+@login_required()
+def paylink_cancel(lid):
+    link = db.get_or_404(PayLink, lid)
+    if not link.paid_at:
+        link.expires_at = datetime.now()
+        db.session.commit()
+        flash("Link annullato.", "ok")
+    return redirect(url_for("admin.paylinks"))
+
+
+# ---------- backup ----------
+@bp.route("/backup", methods=["POST"])
+@login_required(superadmin=True)
+def backup():
+    path = make_backup()
+    return send_file(path, as_attachment=True, download_name=os.path.basename(path))

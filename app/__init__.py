@@ -1,5 +1,6 @@
 import os
 import secrets
+from datetime import datetime
 
 from flask import Flask, abort, render_template, request, session
 from werkzeug.exceptions import HTTPException
@@ -16,6 +17,9 @@ def create_app():
     os.makedirs(app.instance_path, exist_ok=True)
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     db.init_app(app)
+    if app.config["TRUST_PROXY"]:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     from .admin import bp as admin_bp
     from .public import bp as public_bp
@@ -25,7 +29,7 @@ def create_app():
     # --- CSRF minimale per tutti i POST ---
     @app.before_request
     def csrf_protect():
-        if request.method == "POST":
+        if request.method == "POST" and request.endpoint != "public.stripe_webhook":
             token = session.get("_csrf")
             if not token or not secrets.compare_digest(token, request.form.get("_csrf", "")):
                 abort(400, "CSRF token non valido")
@@ -42,7 +46,14 @@ def create_app():
             pages = Page.query.filter_by(area=key).order_by(Page.title).all()
             menu[key] = {"label": label, "pages": [p for p in pages if p.is_visible]}
         return {"menu": menu, "csrf_token": csrf_token, "AREAS": AREAS,
-                "CALL_MODES": CALL_MODES, "BOOKING_URL": app.config["BOOKING_URL"]}
+                "CALL_MODES": CALL_MODES, "cfg": app.config, "now": datetime.now(),
+                "ANY_BOOKING": bool(app.config["BOOKING_URL"] or any(app.config["BOOKING_URLS_BY_AREA"].values()))}
+
+    @app.cli.command("backup")
+    def backup_cmd():
+        """Backup del database in instance/backups (es. da cron ogni notte)."""
+        from .backup import make_backup
+        print(make_backup())
 
     # --- pagine di errore leggibili in italiano ---
     @app.errorhandler(HTTPException)
@@ -82,13 +93,15 @@ def seed_superadmin(app):
 
 
 def ensure_columns():
-    """Aggiunge ai DB SQLite già esistenti le colonne nuove."""
+    """Aggiunge ai DB SQLite già esistenti le colonne nuove (migrazione leggera)."""
     from sqlalchemy import text
     call = ("call_mode", "VARCHAR(10) NOT NULL DEFAULT 'none'")
+    common = [call, ("booking_override", "VARCHAR(500) DEFAULT ''"),
+              ("max_quantity", "INTEGER NOT NULL DEFAULT 1"), ("featured", "BOOLEAN NOT NULL DEFAULT 0")]
     wanted = {
         "page": [("price_cents", "INTEGER"), ("image", "VARCHAR(255)"),
-                 ("enabled", "BOOLEAN NOT NULL DEFAULT 1"), ("expires_at", "DATETIME"), call],
-        "product": [call],
+                 ("enabled", "BOOLEAN NOT NULL DEFAULT 1"), ("expires_at", "DATETIME")] + common,
+        "product": common + [("position", "INTEGER NOT NULL DEFAULT 0")],
     }
     for table, cols in wanted.items():
         have = {r[1] for r in db.session.execute(text(f"PRAGMA table_info({table})"))}

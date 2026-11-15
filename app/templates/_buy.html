@@ -1,10 +1,10 @@
-{# Blocco acquisto: pagamento Stripe + prenotazione call (Google Calendar).
-   Variabili: action (url checkout), mode (none|optional|required) #}
+{# Blocco acquisto. Variabili: item (Page mono o Product), action (url checkout) #}
 <div class="buy">
-{% if mode == 'required' %}
-  {% if BOOKING_URL %}
-  <a class="btn" href="{{ BOOKING_URL }}" target="_blank" rel="noopener">Prenota la call per acquistare</a>
-  <p class="note">L'acquisto si conclude durante la call con il nostro team.</p>
+{% set booking = item.call_mode != 'none' and item.booking_url %}
+{% if item.call_mode == 'required' %}
+  {% if booking %}
+  <a class="btn" href="{{ url_for('public.book', kind=item.item_kind, item_id=item.id) }}">Prenota la call per acquistare</a>
+  <p class="note">Dopo la call ricevi un link di pagamento personale.</p>
   {% else %}
   <p class="note">Prenotazioni momentaneamente non disponibili.</p>
   {% endif %}
@@ -12,8 +12,9 @@
   <form method="post" action="{{ action }}">
   <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
   <button class="btn" type="submit">Paga ora</button></form>
-  {% if mode == 'optional' and BOOKING_URL %}
-  <a class="btn sec" href="{{ BOOKING_URL }}" target="_blank" rel="noopener">Prenota una call (facoltativa)</a>
+  {% if booking %}
+  <a class="btn sec" href="{{ url_for('public.book', kind=item.item_kind, item_id=item.id) }}">Prenota una call (facoltativa)</a>
   {% endif %}
+  {% if item.max_quantity > 1 %}<p class="note">Potrai scegliere la quantità (max {{ item.max_quantity }}) al pagamento.</p>{% endif %}
 {% endif %}
 </div>

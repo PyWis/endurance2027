@@ -1,10 +1,21 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}Endurance 2027{% endblock %}</title>
+<title>{% block title %}{{ cfg.SITE_NAME }}{% endblock %}</title>
+{% if false %}{% block description %}{{ cfg.SITE_DESCRIPTION }}{% endblock %}{% endif %}
+<meta name="description" content="{{ self.description()|striptags|truncate(160, True, '…') }}">
+<link rel="canonical" href="{{ cfg.SITE_URL }}{{ request.path }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ cfg.SITE_NAME }}">
+<meta property="og:title" content="{{ self.title()|striptags|trim }}">
+<meta property="og:description" content="{{ self.description()|striptags|truncate(200, True, '…') }}">
+<meta property="og:url" content="{{ cfg.SITE_URL }}{{ request.path }}">
+<meta property="og:locale" content="it_IT">
+{% block og_image %}{% endblock %}
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 {% block head %}{% endblock %}</head><body>
 <header><div class="wrap">
-<a class="logo" href="{{ url_for('public.home') }}">Endurance 2027</a>
+<a class="logo" href="{{ url_for('public.home') }}">{{ cfg.SITE_NAME }}</a>
 {% block nav %}<nav>
 {% for key, a in menu.items() %}
 <div class="dd"><a href="{% if a.pages|length == 1 %}{{ url_for('public.page', area=key, slug=a.pages[0].slug) }}{% else %}{{ url_for('public.area', area=key) }}{% endif %}">{{ a.label }}</a>
@@ -18,4 +29,9 @@
 <main><div class="wrap">
 {% with m = get_flashed_messages(with_categories=true) %}{% for c, t in m %}<div class="flash {{ c }}">{{ t }}</div>{% endfor %}{% endwith %}
 {% block content %}{% endblock %}
-</div></main></body></html>
+</div></main>
+{% block footer %}<footer><div class="wrap">
+<div>© {{ now.year }} {{ cfg.COMPANY_NAME or cfg.SITE_NAME }}{% if cfg.COMPANY_VAT %} · P.IVA {{ cfg.COMPANY_VAT }}{% endif %}{% if cfg.COMPANY_ADDRESS %} · {{ cfg.COMPANY_ADDRESS }}{% endif %}</div>
+<nav class="legal"><a href="{{ url_for('public.legal', doc='termini') }}">Termini di vendita</a><a href="{{ url_for('public.legal', doc='privacy') }}">Privacy</a><a href="{{ url_for('public.legal', doc='cookie') }}">Cookie</a>{% if cfg.COMPANY_EMAIL %}<a href="mailto:{{ cfg.COMPANY_EMAIL }}">Contatti</a>{% endif %}</nav>
+</div></footer>{% endblock %}
+</body></html>
