@@ -1,5 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero"><h1>Endurance 2027</h1>
-<p>Business, Marketing, Tecnologia e Formazione. Contenuti marketing in arrivo.</p></section>
+<section class="hero"><h1>{{ cfg.SITE_NAME }}</h1>
+<p>{{ cfg.SITE_DESCRIPTION }}</p></section>
+<section class="areas">
+{% for key, a in menu.items() if a.pages %}
+<a class="area-card" href="{{ url_for('public.area', area=key) }}"><h3>{{ a.label }}</h3>
+<span class="desc">{{ a.pages|length }} {{ 'proposta' if a.pages|length == 1 else 'proposte' }}</span></a>
+{% endfor %}
+</section>
+{% if featured %}
+<h2 style="margin-top:56px">In evidenza</h2>
+<div class="grid" style="--cols:{{ [featured|length, 4]|min if featured|length >= 3 else 3 }}">
+{% for it in featured %}
+<a class="card link" href="{{ item_url(it) }}">
+{% if it.image %}<img src="{{ url_for('static', filename='uploads/' + it.image) }}" alt="{{ it.name }}" loading="lazy">{% endif %}
+<h3>{{ it.name }}</h3><p class="desc">{{ it.description|truncate(140) }}</p>
+<div class="price">€ {{ it.price }}</div><span class="btn sec">Scopri</span></a>
+{% endfor %}</div>
+{% endif %}
 {% endblock %}

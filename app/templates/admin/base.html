@@ -4,8 +4,11 @@
 {% block nav %}<nav>
 {% if g.user and not g.user.must_change %}
 <div class="dd"><a href="{{ url_for('admin.dashboard') }}">Pagine</a></div>
+<div class="dd"><a href="{{ url_for('admin.orders') }}">Ordini</a></div>
+<div class="dd"><a href="{{ url_for('admin.paylinks') }}">Link pagamento</a></div>
 {% if g.user.is_superadmin %}<div class="dd"><a href="{{ url_for('admin.admins') }}">Admin</a></div>{% endif %}
 <div class="dd"><a href="{{ url_for('admin.change_credentials') }}">Account</a></div>
 {% endif %}
 {% if g.user %}<form method="post" action="{{ url_for('admin.logout') }}" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm sec">Esci</button></form>{% endif %}
 </nav>{% endblock %}
+{% block footer %}{% endblock %}

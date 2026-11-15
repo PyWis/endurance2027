@@ -9,4 +9,7 @@
 {% if not u.is_superadmin %}
 <form method="post" action="{{ url_for('admin.admin_reset', uid=u.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm sec">Reinvia password</button></form>
 <form method="post" action="{{ url_for('admin.admin_delete', uid=u.id) }}" onsubmit="return confirm('Eliminare?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm danger">Elimina</button></form>
-{% endif %}</td></tr>{% endfor %}</table>{% endblock %}
+{% endif %}</td></tr>{% endfor %}</table>
+<div class="box" style="margin-top:32px"><h2>Backup database</h2>
+<p class="desc">Scarica una copia del database (pagine, prodotti, ordini, link). I backup restano anche in <code>instance/backups</code> (ultimi {{ cfg.BACKUP_KEEP }}). Le immagini sono in <code>app/static/uploads</code>.</p>
+<form method="post" action="{{ url_for('admin.backup') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sec">Crea e scarica backup</button></form></div>{% endblock %}

@@ -1,7 +1,15 @@
 {% extends "base.html" %}
-{% block title %}{{ AREAS[area] }} · Endurance 2027{% endblock %}
+{% block title %}{{ AREAS[area] }} · {{ cfg.SITE_NAME }}{% endblock %}
+{% block description %}{{ AREAS[area] }}: prodotti e servizi {{ cfg.SITE_NAME }}.{% endblock %}
 {% block content %}
 <h1>{{ AREAS[area] }}</h1>
-{% for p in pages %}<p><a href="{{ url_for('public.page', area=area, slug=p.slug) }}">{{ p.title }}</a></p>
+<div class="grid" style="--cols:3">
+{% for p in pages %}<a class="card link" href="{{ url_for('public.page', area=area, slug=p.slug) }}">
+{% set img = p.image or (p.active_products[0].image if p.kind == 'multi' and p.active_products else None) %}
+{% if img %}<img src="{{ url_for('static', filename='uploads/' + img) }}" alt="{{ p.title }}" loading="lazy">{% endif %}
+<h3>{{ p.title }}</h3><p class="desc">{{ p.description|truncate(140) }}</p>
+{% if p.kind == 'mono' %}<div class="price">€ {{ p.price }}</div>{% else %}<p class="note">{{ p.active_products|length }} prodotti</p>{% endif %}
+<span class="btn sec">Scopri</span></a>
 {% else %}<p class="desc">Nessun prodotto attivo in quest'area.</p>{% endfor %}
+</div>
 {% endblock %}
