@@ -8,6 +8,7 @@
 <a href="{{ url_for('admin.home_settings') }}">Home &amp; SEO</a>
 <a href="{{ url_for('admin.orders') }}">Ordini</a>
 <a href="{{ url_for('admin.paylinks') }}">Link pagamento</a>
+{% if cfg.DEMO_MODE %}<a href="{{ url_for('admin.demo_mails') }}">Email (demo)</a>{% endif %}
 {% if g.user.is_superadmin %}<a href="{{ url_for('admin.admins') }}">Admin</a>{% endif %}
 <a href="{{ url_for('admin.change_credentials') }}">Account</a>
 {% endif %}

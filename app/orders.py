@@ -19,14 +19,17 @@ def _stripe():
 def start_checkout(item, cancel_url, amount_cents=None, paylink=None, quantity_max=None):
     """Crea la sessione Stripe Checkout e un ordine «pending». Ritorna l'URL Stripe."""
     cfg = current_app.config
-    s_api = _stripe()
     cents = amount_cents if amount_cents is not None else item.price_cents
+    qmax = quantity_max if quantity_max is not None else (item.max_quantity or 1)
+    if cfg["DEMO_MODE"]:
+        from .demo import start_demo_checkout
+        return start_demo_checkout(item, cents, qmax, cancel_url, paylink)
+    s_api = _stripe()
     product_data = {"name": item.name}
     if item.image:
         product_data["images"] = [cfg["SITE_URL"] + url_for("static", filename="uploads/" + item.image)]
     line = {"quantity": 1, "price_data": {"currency": cfg["CURRENCY"], "unit_amount": cents,
                                           "product_data": product_data}}
-    qmax = quantity_max if quantity_max is not None else (item.max_quantity or 1)
     if qmax > 1:
         line["adjustable_quantity"] = {"enabled": True, "minimum": 1, "maximum": min(qmax, 999)}
     params = dict(
@@ -106,6 +109,9 @@ def send_confirmation(order):
 
 
 def retrieve_session(session_id):
+    if current_app.config["DEMO_MODE"] and session_id.startswith("demo_"):
+        o = Order.query.filter_by(stripe_session_id=session_id).first()
+        return {"id": session_id, "payment_status": "paid" if o and o.status == "paid" else "unpaid"}
     if not session_id or not current_app.config["STRIPE_SECRET_KEY"]:
         return None
     stripe.api_key = current_app.config["STRIPE_SECRET_KEY"]

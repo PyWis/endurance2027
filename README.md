@@ -81,3 +81,13 @@ Le immagini dei prodotti si caricano invece dall'admin, pagina per pagina.
 ## Home & SEO
 
 Da *Admin → Home & SEO*: titolo e meta description della home (con anteprima Google e conteggio caratteri), immagine social, opzione *noindex* per la fase di test, occhiello / titolo / sottotitolo della sezione principale. La home include anche i dati strutturati `Organization` (JSON-LD).
+
+## Versione demo (reparto commerciale)
+
+La cartella `demo/` pubblica una demo dello stesso sito con `DEMO_MODE=1`: pagamenti, email e calendario simulati, dati di esempio, admin su `/admin` (`demo@endurance.test` / `demo2027`), nessuna chiave richiesta e nessuna indicizzazione.
+
+- `demo/ISTRUZIONI_PYTHONANYWHERE.md` – pubblicazione passo passo su PythonAnywhere (account gratuito).
+- `demo/GUIDA_COMMERCIALE.md` – percorso di presentazione in 10 minuti.
+- `bash demo/prepara_demo.sh` – installa, configura e popola la demo; `flask --app run demo-reset` la ripristina.
+
+Non impostare mai `DEMO_MODE` sul sito di produzione.

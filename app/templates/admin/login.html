@@ -3,4 +3,5 @@
 <form class="f" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 <label>Email</label><input type="email" name="email" required autofocus>
 <label>Password</label><input type="password" name="password" required>
-<p><button class="btn">Entra</button></p></form></div>{% endblock %}
+<p><button class="btn">Entra</button></p></form>
+{% if cfg.DEMO_MODE %}<div class="demo-note">Demo · accesso: <b>{{ cfg.DEMO_USER }}</b> / <b>{{ cfg.DEMO_PASS }}</b></div>{% endif %}</div>{% endblock %}

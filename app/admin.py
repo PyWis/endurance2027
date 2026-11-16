@@ -140,6 +140,9 @@ def logout():
 @login_required()
 def change_credentials():
     u = g.user
+    if request.method == "POST" and current_app.config["DEMO_MODE"] and u.is_superadmin:
+        flash("Nella demo le credenziali dell'account condiviso non si possono cambiare.", "error")
+        return redirect(url_for("admin.change_credentials"))
     if request.method == "POST":
         pw, pw2 = request.form.get("password", ""), request.form.get("password2", "")
         email = request.form.get("email", u.email).strip().lower() if u.is_superadmin else u.email
@@ -558,6 +561,28 @@ def home_settings():
         flash("Home aggiornata.", "ok")
         return redirect(url_for("admin.home_settings"))
     return render_template("admin/home.html", home=get_settings(), defaults=HOME_DEFAULTS)
+
+
+# ---------- demo ----------
+@bp.route("/email-demo")
+@login_required()
+def demo_mails():
+    if not current_app.config["DEMO_MODE"]:
+        abort(404)
+    from .demo import demo_mails as mails
+    return render_template("admin/demo_mails.html", mails=mails())
+
+
+@bp.route("/demo-reset", methods=["POST"])
+@login_required(superadmin=True)
+def demo_reset():
+    if not current_app.config["DEMO_MODE"]:
+        abort(404)
+    from .demo import reset_demo
+    reset_demo()
+    session.clear()
+    flash("Demo ripristinata con i dati di esempio. Accedi di nuovo.", "ok")
+    return redirect(url_for("admin.login"))
 
 
 # ---------- backup ----------

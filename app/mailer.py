@@ -10,6 +10,11 @@ log = logging.getLogger(__name__)
 def send_email(to_email, subject, html):
     """Invia un'email transazionale via Brevo. Ritorna True se inviata."""
     cfg = current_app.config
+    if cfg["DEMO_MODE"]:  # demo: nessun invio reale, l'email resta visibile in admin
+        from .models import DemoMail, db
+        db.session.add(DemoMail(to_email=to_email, subject=subject, html=html))
+        db.session.commit()
+        return True
     if not cfg["BREVO_API_KEY"]:
         log.warning("BREVO_API_KEY mancante: email «%s» NON inviata a %s", subject, to_email)
         return False

@@ -65,6 +65,13 @@ class Config:
     COMPANY_ADDRESS = os.getenv("COMPANY_ADDRESS", "")
     COMPANY_EMAIL = os.getenv("COMPANY_EMAIL", "")
     COMPANY_PEC = os.getenv("COMPANY_PEC", "")
+    # Modalità demo (reparto commerciale): pagamenti, email e calendario simulati, dati di esempio
+    DEMO_MODE = _bool("DEMO_MODE")
+    DEMO_USER = os.getenv("DEMO_USER", "demo@endurance.test")
+    DEMO_PASS = os.getenv("DEMO_PASS", "demo2027")
+    DEMO_CALENDAR_URL = SITE_URL + "/demo/calendario"
+    if DEMO_MODE and not BOOKING_URL:
+        BOOKING_URL = DEMO_CALENDAR_URL
     TRUST_PROXY = _bool("TRUST_PROXY")  # dietro nginx/caddy: legge X-Forwarded-*
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Prenota una call (demo) · {{ cfg.SITE_NAME }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<div class="page-head"><p class="eyebrow">Parliamone</p><h1>Prenota una call</h1>
+{% if item %}<p class="lead">Per: <b>{{ item.name }}</b> (€ {{ item.price }}).</p>{% endif %}</div>
+{% include "demo/_calendar.html" %}
+{% endblock %}

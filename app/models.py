@@ -216,3 +216,12 @@ def set_setting(key, value):
     s = db.session.get(Setting, key) or Setting(key=key)
     s.value = value
     db.session.add(s)
+
+
+class DemoMail(db.Model):
+    """Solo modalità demo: email «inviate» (registrate qui invece di passare da Brevo)."""
+    id = db.Column(db.Integer, primary_key=True)
+    to_email = db.Column(db.String(255), nullable=False)
+    subject = db.Column(db.String(255), nullable=False)
+    html = db.Column(db.Text, default="")
+    created_at = db.Column(db.DateTime, default=datetime.now)
