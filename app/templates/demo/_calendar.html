@@ -1,0 +1,12 @@
+{# Calendario simulato (demo). Variabili: item (facoltativo), slots #}
+{% set slots = slots or demo_slots() %}
+<form class="f box" method="post" action="{{ url_for('demo.calendar') }}">
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="per" value="{{ item.item_kind ~ ':' ~ item.id if item else '' }}">
+<p class="note" style="margin-top:0">Calendario dimostrativo: nel sito reale qui compare la pagina di prenotazione di Google Calendar del consulente.</p>
+<div class="slots">{% for d, hours in slots %}<div class="day"><b>{{ d|giorno }}</b>
+{% for h in hours %}<label><input type="radio" name="slot" value="{{ d|giorno }} ore {{ h }}" required>{{ h }}</label>{% endfor %}</div>{% endfor %}</div>
+<div class="row" style="gap:12px;flex-wrap:wrap"><input name="name" required placeholder="Nome e cognome" style="flex:1;min-width:200px">
+<input type="email" name="email" required placeholder="Email" style="flex:1;min-width:200px">
+<button class="btn">Conferma la call</button></div>
+</form>

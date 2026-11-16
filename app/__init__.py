@@ -25,6 +25,15 @@ def create_app():
     from .public import bp as public_bp
     app.register_blueprint(public_bp)
     app.register_blueprint(admin_bp, url_prefix=app.config["ADMIN_PATH"])
+    if app.config["DEMO_MODE"]:
+        from .demo import bp as demo_bp, reset_demo
+        app.register_blueprint(demo_bp)
+
+        @app.cli.command("demo-reset")
+        def demo_reset_cmd():
+            """Solo demo: cancella tutto e ricrea i dati di esempio (es. ogni notte)."""
+            reset_demo()
+            print("Demo ripristinata.")
 
     # --- CSRF minimale per tutti i POST ---
     @app.before_request
@@ -74,6 +83,8 @@ def create_app():
 
     @app.after_request
     def headers(resp):
+        if app.config["DEMO_MODE"]:
+            resp.headers["X-Robots-Tag"] = "noindex, nofollow"
         if request.path.startswith(app.config["ADMIN_PATH"]):
             resp.headers["X-Robots-Tag"] = "noindex, nofollow"
             resp.headers["Cache-Control"] = "no-store"
@@ -84,7 +95,11 @@ def create_app():
     with app.app_context():
         db.create_all()
         ensure_columns()
-        seed_superadmin(app)
+        if app.config["DEMO_MODE"]:
+            from .demo import ensure_demo_data
+            ensure_demo_data()
+        else:
+            seed_superadmin(app)
     return app
 
 

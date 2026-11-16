@@ -18,6 +18,7 @@
 {% if site_img('favicon') %}<link rel="icon" href="{{ site_img('favicon') }}">{% endif %}
 <meta name="theme-color" content="#0a2540">
 {% block head %}{% endblock %}</head><body class="{% block body_class %}{% endblock %}">
+{% if cfg.DEMO_MODE %}<div class="demo-bar">Versione dimostrativa · pagamenti, email e prenotazioni sono simulati: nessun addebito reale.</div>{% endif %}
 <header class="site"><div class="wrap">
 <a class="logo" href="{{ url_for('public.home') }}">{% if site_img('logo') %}<img src="{{ site_img('logo') }}" alt="{{ cfg.SITE_NAME }}">{% else %}{{ cfg.SITE_NAME }}{% endif %}</a>
 {% block nav %}<nav class="main" aria-label="Aree">

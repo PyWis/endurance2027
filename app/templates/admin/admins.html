@@ -12,4 +12,8 @@
 {% endif %}</td></tr>{% endfor %}</table>
 <div class="box" style="margin-top:32px"><h2>Backup database</h2>
 <p class="desc">Scarica una copia del database (pagine, prodotti, ordini, link). I backup restano anche in <code>instance/backups</code> (ultimi {{ cfg.BACKUP_KEEP }}). Le immagini sono in <code>app/static/uploads</code>.</p>
-<form method="post" action="{{ url_for('admin.backup') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sec">Crea e scarica backup</button></form></div>{% endblock %}
+<form method="post" action="{{ url_for('admin.backup') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sec">Crea e scarica backup</button></form></div>
+{% if cfg.DEMO_MODE %}<div class="box" style="margin-top:32px"><h2>Ripristina la demo</h2>
+<p class="desc">Cancella tutte le modifiche (pagine, ordini, link, email, immagini, admin creati) e ricarica i dati di esempio.</p>
+<form method="post" action="{{ url_for('admin.demo_reset') }}" onsubmit="return confirm('Ripristinare la demo? Tutte le modifiche andranno perse.')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger">Ripristina dati demo</button></form></div>{% endif %}
+{% endblock %}

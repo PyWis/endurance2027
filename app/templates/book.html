@@ -9,7 +9,9 @@
 {% else %}
 <p class="lead">Raccontaci il tuo progetto: scegli giorno e ora, ti richiamiamo noi. Nessun impegno.</p>
 {% endif %}</div>
-{% if embed %}
+{% if cfg.DEMO_MODE and booking_url == cfg.DEMO_CALENDAR_URL %}
+{% include "demo/_calendar.html" %}
+{% elif embed %}
 {# l'iframe di Google si carica solo dopo il clic: nessun cookie di terze parti senza azione dell'utente #}
 <div class="booking-wrap" id="bw"><p>Il calendario delle disponibilità è fornito da Google Calendar: caricandolo, Google può impostare i propri cookie (<a href="{{ url_for('public.legal', doc='cookie') }}">cookie policy</a>).</p>
 <button class="btn" type="button" onclick="var f=document.createElement('iframe');f.className='booking';f.title='Calendario prenotazioni';f.src=this.dataset.src;document.getElementById('bw').replaceWith(f)" data-src="{{ embed }}">Mostra il calendario</button></div>

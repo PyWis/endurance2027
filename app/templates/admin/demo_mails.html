@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}
+{% block content %}<h1>Email inviate (demo)</h1>
+<p class="desc">Nella demo nessuna email parte davvero: qui vedi quelle che il sistema avrebbe inviato con Brevo (conferme d'ordine, link di pagamento, password dei nuovi admin, prenotazioni call). Le più recenti in alto.</p>
+<div class="mail-list">
+{% for m in mails %}<details{% if loop.first %} open{% endif %}><summary><b>{{ m.subject }}</b> → {{ m.to_email }} <span class="note">· {{ m.created_at.strftime('%d/%m/%Y %H:%M') }}</span></summary>
+<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" title="{{ m.subject }}" srcdoc="{{ '<base target="_blank"><div style="font-family:sans-serif;padding:8px 16px">' ~ m.html ~ '</div>' }}"></iframe></details>
+{% else %}<p>Nessuna email ancora. Prova un acquisto dal sito o crea un link di pagamento.</p>{% endfor %}
+</div>{% endblock %}

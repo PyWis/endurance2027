@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Call prenotata · {{ cfg.SITE_NAME }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}<div class="err-page">
+<p class="eyebrow">Prenotazione confermata</p><h1 style="color:var(--navy)">A presto!</h1>
+<p>La call{% if item %} per <b>{{ item.name }}</b>{% endif %} è fissata per <b>{{ slot }}</b>.
+La conferma è stata inviata a {{ email }}.</p>
+{% if item and item.call_mode == 'required' %}<p class="note">Dopo la call il consulente crea da admin un <b>link di pagamento</b> con il prezzo concordato e lo invia al cliente.</p>{% endif %}
+<p style="margin-top:24px"><a class="btn sec" href="{{ item_url(item) if item else url_for('public.home') }}">{{ 'Torna al prodotto' if item else 'Torna alla home' }}</a></p>
+</div>{% endblock %}

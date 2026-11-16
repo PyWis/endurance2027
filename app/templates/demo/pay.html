@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Pagamento (demo) · {{ cfg.SITE_NAME }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}<div class="box paybox">
+<p class="eyebrow">Pagamento simulato</p>
+<h2 style="margin-top:0">{{ order.item_name }}</h2>
+<p class="note">Nel sito reale qui si apre il checkout sicuro di Stripe. Nella demo non viene addebitato nulla: usa dati inventati.</p>
+<form class="f" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<div class="sum"><span>Prezzo unitario</span><span>€ {{ order.unit_cents|cents }}</span></div>
+{% if qmax > 1 %}<label>Quantità (max {{ qmax }})</label>
+<select name="qty">{% for q in range(1, qmax + 1) %}<option>{{ q }}</option>{% endfor %}</select>{% endif %}
+<label>Nome e cognome</label><input name="name" required placeholder="Mario Rossi">
+<label>Email</label><input type="email" name="email" required value="{{ email }}" placeholder="mario.rossi@example.com">
+<label>Carta (demo)</label><input class="card-fake" value="4242 4242 4242 4242 · 12/34 · 123" readonly>
+{% if promo_ok %}<label>Codice promozionale (facoltativo)</label><input name="promo" placeholder="prova {{ promo_code }} (−{{ promo_pct }}%)">{% endif %}
+{% if link %}<p class="note">Link di pagamento personale: prezzo concordato in call.</p>{% endif %}
+<div class="actions"><button class="btn" name="action" value="pay">Paga (simulato)</button>
+<button class="btn sec" name="action" value="cancel" formnovalidate>Annulla</button></div>
+</form></div>{% endblock %}

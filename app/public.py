@@ -157,6 +157,8 @@ def legal(doc):
 
 @bp.route("/robots.txt")
 def robots():
+    if current_app.config["DEMO_MODE"]:
+        return Response("User-agent: *\nDisallow: /\n", mimetype="text/plain")
     body = f"User-agent: *\nAllow: /\nSitemap: {current_app.config['SITE_URL']}{url_for('public.sitemap')}\n"
     return Response(body, mimetype="text/plain")
 
