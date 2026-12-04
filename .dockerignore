@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+instance/
+app/static/uploads/*
+!app/static/uploads/.gitkeep
+__pycache__/
+*.pyc
+.venv/
+docker-compose*.yml
+Caddyfile

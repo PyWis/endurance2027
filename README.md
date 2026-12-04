@@ -15,6 +15,8 @@ python run.py          # sviluppo
 gunicorn -w 2 -b 127.0.0.1:8000 run:app
 ```
 
+**Docker (es. VPS Hostinger)**: `docker compose up -d --build` avvia sito, HTTPS automatico (Caddy) e backup notturno. Guida passo passo in [`DEPLOY_HOSTINGER.md`](DEPLOY_HOSTINGER.md).
+
 Dietro nginx/caddy con https imposta `TRUST_PROXY=1` e `SITE_URL=https://...` (cookie `Secure` automatico). Usa un solo processo per il limite tentativi di login, oppure accetta che il limite sia per processo.
 
 **Backup** del database (pagine, prodotti, ordini, link) con rotazione degli ultimi `BACKUP_KEEP`:

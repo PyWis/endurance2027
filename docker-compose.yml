@@ -1,0 +1,55 @@
+# Endurance 2027 su VPS (Hostinger o altro) con Docker.
+# Avvio:  docker compose up -d --build      (configurazione in .env, vedi DEPLOY_HOSTINGER.md)
+name: endurance2027
+
+services:
+  app:
+    build: .
+    image: endurance2027:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUST_PROXY: "1"          # dietro Caddy: legge IP reale e https
+    volumes:
+      - data:/app/instance
+      - uploads:/app/app/static/uploads
+    # raggiungibile solo dal server stesso (Caddy è il punto d'ingresso pubblico)
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  scheduler:
+    build: .
+    image: endurance2027:latest
+    restart: unless-stopped
+    env_file: .env
+    command: ["/app/docker/scheduler.sh"]
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - data:/app/instance
+      - uploads:/app/app/static/uploads
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?imposta DOMAIN nel file .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  uploads:
+  caddy_data:
+  caddy_config:
