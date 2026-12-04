@@ -1,0 +1,87 @@
+# Compose per il Docker Manager di Hostinger (hPanel -> VPS -> Docker Manager).
+# Usa l'immagine pubblicata da GitHub Actions su ghcr.io: sulla VPS non serve il codice.
+# Le variabili ${...} si impostano nell'«Environment» del progetto su Hostinger.
+name: endurance2027
+
+x-env: &env
+  SECRET_KEY: ${SECRET_KEY:?SECRET_KEY obbligatoria}
+  ADMIN_PATH: ${ADMIN_PATH:-/gestione-x7k2}
+  TRUST_PROXY: "1"
+  BASE_USER: ${BASE_USER:-}
+  BASE_PASS: ${BASE_PASS:-}
+  SITE_URL: ${SITE_URL:?SITE_URL obbligatoria}
+  SITE_NAME: ${SITE_NAME:-Endurance 2027}
+  SITE_DESCRIPTION: ${SITE_DESCRIPTION:-}
+  COMPANY_NAME: ${COMPANY_NAME:-}
+  COMPANY_VAT: ${COMPANY_VAT:-}
+  COMPANY_ADDRESS: ${COMPANY_ADDRESS:-}
+  COMPANY_EMAIL: ${COMPANY_EMAIL:-}
+  COMPANY_PEC: ${COMPANY_PEC:-}
+  BREVO_API_KEY: ${BREVO_API_KEY:-}
+  BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-noreply@example.com}
+  BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Endurance 2027}
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  STRIPE_PROMO_CODES: ${STRIPE_PROMO_CODES:-1}
+  CURRENCY: ${CURRENCY:-eur}
+  GOOGLE_CALENDAR_BOOKING_URL: ${GOOGLE_CALENDAR_BOOKING_URL:-}
+  GOOGLE_CALENDAR_BOOKING_URL_BUSINESS: ${GOOGLE_CALENDAR_BOOKING_URL_BUSINESS:-}
+  GOOGLE_CALENDAR_BOOKING_URL_MARKETING: ${GOOGLE_CALENDAR_BOOKING_URL_MARKETING:-}
+  GOOGLE_CALENDAR_BOOKING_URL_TECNOLOGIA: ${GOOGLE_CALENDAR_BOOKING_URL_TECNOLOGIA:-}
+  GOOGLE_CALENDAR_BOOKING_URL_FORMAZIONE: ${GOOGLE_CALENDAR_BOOKING_URL_FORMAZIONE:-}
+  PAYLINK_DAYS: ${PAYLINK_DAYS:-7}
+  BACKUP_KEEP: ${BACKUP_KEEP:-14}
+  DEMO_MODE: ${DEMO_MODE:-0}
+  NIGHTLY_AT: ${NIGHTLY_AT:-03:15}
+
+services:
+  app:
+    image: ${IMAGE:-ghcr.io/pywis/endurance2027:latest}
+    restart: unless-stopped
+    environment: *env
+    volumes:
+      - data:/app/instance
+      - uploads:/app/app/static/uploads
+
+  scheduler:
+    image: ${IMAGE:-ghcr.io/pywis/endurance2027:latest}
+    restart: unless-stopped
+    command: ["/app/docker/scheduler.sh"]
+    environment: *env
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - data:/app/instance
+      - uploads:/app/app/static/uploads
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN obbligatoria}
+    # Caddyfile generato all'avvio: HTTPS automatico per DOMAIN e redirect www -> DOMAIN
+    command:
+      - sh
+      - -c
+      - |
+        printf '%s {\n\tencode zstd gzip\n\treverse_proxy app:8000\n}\nwww.%s {\n\tredir https://%s{uri} permanent\n}\n' "$$DOMAIN" "$$DOMAIN" "$$DOMAIN" > /etc/caddy/Caddyfile
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  uploads:
+  caddy_data:
+  caddy_config:
